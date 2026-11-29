@@ -264,11 +264,12 @@ def build_pair_features_from_frames(
                 "year_exact_match": year_exact,
                 "doi_match": doi_match,
                 "arxiv_id_match": arxiv_id_match,
+                "_entry_i": i,
             })
 
     df = pd.DataFrame(rows)
     for col in ("title_jaccard", "title_char_tfidf_cosine", "title_fuzz_token_set"):
-        grp = df.groupby("citation_key", sort=False)[col]
+        grp = df.groupby("_entry_i", sort=False)[col]
         df[f"{col}_rank"] = grp.rank(ascending=False, method="min").astype(int)
         df[f"{col}_diff_from_best"] = (grp.transform("max") - df[col]).round(6)
 
@@ -285,3 +286,37 @@ def build_pair_features(
         pd.read_parquet(references_path) if Path(references_path).exists() else pd.DataFrame()
     )
     return build_pair_features_from_frames(arxiv_id, bibtex_df, references_df)
+
+# ---------------------------------------------------------------------------
+# Ranker helpers (used by src/matching/train_ranker.py)
+# ---------------------------------------------------------------------------
+
+ID_COLUMNS = ["arxiv_id", "citation_key", "ref_arxiv_id"]
+# Columns fed to the model: every feature except the identifiers
+MODEL_FEATURES = [c for c in FEATURE_COLUMNS if c not in ID_COLUMNS]
+# Features that mirror the signals used by the automatic labeler (leakage ablation)
+LEAKY_FEATURES = ["doi_match", "arxiv_id_match"]
+# Column used to pick hard negatives and as the string-similarity baseline
+HARD_NEGATIVE_COLUMN = "title_char_tfidf_cosine"
+
+
+def publication_features(
+    entries: List[dict],
+    refs: List[dict],
+    arxiv_id: str = "",
+) -> pd.DataFrame:
+    """Build the m x n pair-feature table of one publication from plain lists.
+
+    Rows are entry-major (row = i * n + j for entry i and reference j) and the extra
+    column `entry_idx` gives the entry index i. Empty input returns an empty frame.
+    """
+    columns = ["entry_idx"] + FEATURE_COLUMNS
+    if not entries or not refs:
+        return pd.DataFrame(columns=columns)
+    bib = pd.DataFrame(entries)
+    bib["arxiv_id"] = arxiv_id
+    ref = pd.DataFrame(refs)
+    ref["arxiv_id"] = arxiv_id
+    df = build_pair_features_from_frames(arxiv_id, bib, ref)
+    df.insert(0, "entry_idx", np.repeat(np.arange(len(entries)), len(refs)))
+    return df[columns]

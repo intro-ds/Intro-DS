@@ -118,3 +118,19 @@ def test_rewrites_all_cite_commands_and_comma_separated_keys():
 def test_rejects_cyclic_key_mapping():
     with pytest.raises(ValueError, match="Cyclic citation-key mapping"):
         rewrite_cites(r"\cite{a}", {"a": "b", "b": "a"})
+
+def test_reused_key_with_changed_title_does_not_raise():
+    unified, key_map = dedup_bibtex({
+        1: [{"citation_key": "k", "title": "Old title", "year": "2020"}],
+        2: [{"citation_key": "k", "title": "New title", "year": "2020"}],
+    })
+    assert len(unified) == 1
+    assert key_map == {"k": "k"}
+
+
+def test_author_lists_stay_lists_and_longer_list_wins():
+    unified, _ = dedup_bibtex({
+        1: [{"citation_key": "a", "title": "T", "year": 2020, "authors": ["A. Foo"]}],
+        2: [{"citation_key": "b", "title": "T", "year": 2020, "authors": ["A. Foo", "B. Bar"]}],
+    })
+    assert unified[0]["authors"] == ["A. Foo", "B. Bar"]

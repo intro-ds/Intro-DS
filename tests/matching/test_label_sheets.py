@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.matching.label_sheets import SHEET_COLUMNS, generate_label_sheets
+from src.matching.label_sheets import SHEET_COLUMNS, generate_label_sheets, collect_manual_labels
+
 
 
 def test_generate_label_sheets_top3_and_empty_groundtruth(tmp_path: Path):
@@ -83,7 +84,7 @@ def test_generate_label_sheets_top3_and_empty_groundtruth(tmp_path: Path):
     assert len(paths) == 1
     assert paths[0] == out_dir / "2607.23694.csv"
 
-    with paths[0].open("r", encoding="utf-8", newline="") as f:
+    with paths[0].open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         assert reader.fieldnames == SHEET_COLUMNS
         rows = list(reader)
@@ -98,3 +99,28 @@ def test_generate_label_sheets_top3_and_empty_groundtruth(tmp_path: Path):
     assert float(first["cand_1_score"]) == 1.0
     assert first["cand_2_arxiv_id"] != ""
     assert first["cand_3_arxiv_id"] != ""
+
+def test_collect_manual_labels_validates_and_counts(tmp_path: Path):
+    refs_path = tmp_path / "references.parquet"
+    pd.DataFrame([
+        {"arxiv_id": "2607.23694", "ref_arxiv_id": "1706.03762", "ref_title": "A",
+         "ref_authors": ["X"], "ref_submission_date": "2017-06-12", "ref_s2_id": "s1"},
+        {"arxiv_id": "2607.23694", "ref_arxiv_id": "1810.04805", "ref_title": "B",
+         "ref_authors": ["Y"], "ref_submission_date": "2018-10-11", "ref_s2_id": "s2"},
+    ]).to_parquet(refs_path, index=False)
+
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    base = {c: "" for c in SHEET_COLUMNS}
+    labels = [("a", "1"), ("b", "NONE"), ("c", "arXiv:1810.04805v2"), ("d", "9999.99999"), ("e", "")]
+    with (sheets / "2607.23694.csv").open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
+        writer.writeheader()
+        for key, label in labels:
+            writer.writerow({**base, "key": key, "groundtruth_arxiv_id": label, "cand_1_arxiv_id": "1706.03762"})
+
+    res = collect_manual_labels(sheets, refs_path, tmp_path / "out", members=1)
+    assert res["per_publication"]["2607.23694"] == 3
+    assert (res["entries_positive"], res["entries_none"]) == (2, 1)
+    assert len(res["errors"]) == 1
+    assert res["requirement_met"] is False

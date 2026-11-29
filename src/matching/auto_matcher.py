@@ -1,4 +1,10 @@
-"""Automatically label Semantic Scholar references against the local paper corpus."""
+"""Match Semantic Scholar references against the local paper corpus (papers.parquet).
+
+NOTE: this module is NOT used to build the Milestone 3 labels. It answers
+"is this Semantic Scholar reference a paper of our corpus?" and is keyed by
+reference_index. The Milestone 3 labels (BibTeX entry -> reference, keyed by
+citation_key) come from src/matching/auto_labeler.py.
+"""
 from __future__ import annotations
 
 import json

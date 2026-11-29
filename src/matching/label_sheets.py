@@ -9,12 +9,21 @@ from typing import Iterable, List, Optional, Sequence
 
 import pandas as pd
 
+from src.matching.select_publications import (
+    CSV_ENCODING,
+    DEFAULT_OUTPUT_DIR,
+    MANUAL_LABELS_FILE,
+    MANUAL_PUBLICATIONS_FILE,
+    load_references,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT / "data" / "processed"
 DEFAULT_BIBTEX_PATH = PROCESSED_DIR / "bibtex.parquet"
 DEFAULT_REFERENCES_PATH = PROCESSED_DIR / "references.parquet"
 DEFAULT_SHEETS_DIR = PROCESSED_DIR / "labels" / "sheets"
 DEFAULT_POOL_CANDIDATES = [
+    DEFAULT_OUTPUT_DIR / MANUAL_PUBLICATIONS_FILE,
     PROCESSED_DIR / "labels" / "manual_pool.csv",
     PROCESSED_DIR / "labels" / "manual_pool.txt",
     ROOT / "config" / "manual_pool.csv",
@@ -160,7 +169,7 @@ def export_label_sheet_for_paper(
                 row[f"cand_{idx}_score"] = ""
         rows.append(row)
 
-    with out_path.open("w", encoding="utf-8", newline="") as f:
+    with out_path.open("w", encoding=CSV_ENCODING, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
@@ -241,6 +250,84 @@ def _resolve_target_ids(
         return eligible[:5] if eligible else counts.index.tolist()[:5]
     return []
 
+NONE_TOKENS = {"none", "null", "no", "-"}
+RANK_SHORTCUTS = {"1", "2", "3"}
+
+
+def _normalize_ref_id(raw: str) -> str:
+    """Strip an 'arXiv:' prefix and a version suffix from a typed arXiv ID."""
+    raw = re.sub(r"^arxiv:\s*", "", raw.strip(), flags=re.IGNORECASE)
+    return re.sub(r"v\d+$", "", raw)
+
+
+def collect_manual_labels(
+    sheets_dir: Path = DEFAULT_SHEETS_DIR,
+    references_path: Path = DEFAULT_REFERENCES_PATH,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    members: int = 1,
+    min_publications: int = 5,
+    min_entries_per_publication: int = 20,
+    min_total_entries: int = 100,
+) -> dict:
+    """Validate the filled sheets, write labels_manual.csv and check the mandatory quantities.
+
+    Label convention in column `groundtruth_arxiv_id`:
+        1 / 2 / 3     the entry corresponds to suggestion cand_k of that row
+        <arXiv ID>    the entry corresponds to that reference (must exist in references.parquet)
+        NONE          no crawled reference matches (counts as a labelled entry)
+        (blank)       not labelled yet (ignored)
+    """
+    rows: list = []
+    errors: list = []
+    per_publication: dict = {}
+
+    for path in sorted(Path(sheets_dir).glob("*.csv")):
+        aid = path.stem
+        ref_ids = {r["ref_arxiv_id"] for r in load_references(aid, references_path)}
+        count = 0
+        with path.open("r", encoding=CSV_ENCODING, newline="") as f:
+            for line_no, row in enumerate(csv.DictReader(f), start=2):
+                raw = (row.get("groundtruth_arxiv_id") or "").strip()
+                if not raw:
+                    continue
+                key = row.get("key", "")
+                if raw.lower() in NONE_TOKENS:
+                    truth = ""
+                elif raw in RANK_SHORTCUTS:
+                    truth = (row.get(f"cand_{raw}_arxiv_id") or "").strip() or None
+                else:
+                    candidate = _normalize_ref_id(raw)
+                    truth = candidate if candidate in ref_ids else None
+                if truth is None:
+                    errors.append(f"{path.name}:{line_no} invalid label '{raw}' for '{key}'")
+                    continue
+                rows.append(
+                    {"arxiv_id": aid, "citation_key": key, "groundtruth_arxiv_id": truth, "source": "manual"}
+                )
+                count += 1
+        per_publication[aid] = count
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with (output_dir / MANUAL_LABELS_FILE).open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["arxiv_id", "citation_key", "groundtruth_arxiv_id", "source"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    qualifying = {a: n for a, n in per_publication.items() if n >= min_entries_per_publication}
+    total_qualifying = sum(qualifying.values())
+    return {
+        "per_publication": per_publication,
+        "qualifying_publications": len(qualifying),
+        "required_publications": min_publications * members,
+        "qualifying_entries": total_qualifying,
+        "required_entries": min_total_entries * members,
+        "entries_positive": sum(1 for r in rows if r["groundtruth_arxiv_id"]),
+        "entries_none": sum(1 for r in rows if not r["groundtruth_arxiv_id"]),
+        "errors": errors,
+        "requirement_met": len(qualifying) >= min_publications * members
+        and total_qualifying >= min_total_entries * members,
+    }
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(
@@ -251,7 +338,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--bibtex", type=Path, default=DEFAULT_BIBTEX_PATH)
     ap.add_argument("--references", type=Path, default=DEFAULT_REFERENCES_PATH)
     ap.add_argument("--output-dir", type=Path, default=DEFAULT_SHEETS_DIR)
+    ap.add_argument("--collect", action="store_true", help="Validate filled sheets and write labels_manual.csv")
+    ap.add_argument("--members", type=int, default=1, help="Group size k (quantities are multiplied by k)")
     args = ap.parse_args(argv)
+
+    if args.collect:  # ADD: right after parse_args
+        res = collect_manual_labels(args.output_dir, args.references, members=args.members)
+        for aid, n in res["per_publication"].items():
+            print(f"  {aid}: {n} labelled entries")
+        print(f"qualifying publications: {res['qualifying_publications']} / {res['required_publications']}")
+        print(f"qualifying entries:      {res['qualifying_entries']} / {res['required_entries']}")
+        print(f"positives / none rows:   {res['entries_positive']} / {res['entries_none']}")
+        for err in res["errors"]:
+            print("  ERROR:", err)
+        print("REQUIREMENT:", "PASS" if res["requirement_met"] else "NOT MET YET")
+        return 0
 
     target_ids = _resolve_target_ids(args.arxiv_ids, args.pool_file, args.bibtex)
     if not target_ids:
