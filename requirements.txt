@@ -15,3 +15,4 @@ scikit-learn
 huggingface_hub
 datasets
 rapidfuzz
+jupyter-book<2
