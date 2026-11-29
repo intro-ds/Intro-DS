@@ -148,6 +148,8 @@ for notebook coverage analysis.
 Run the automatic reference matcher over every paper ID in
 `config/aXirPaperID`. It writes one CSV per assigned ID, plus pool coverage and
 manual-label evaluation reports:
+This is a corpus-coverage analysis keyed by `reference_index`; it is not used for the
+Milestone 3 labels, which come from `src.matching.auto_labeler` (keyed by `citation_key`).
 
 ```bash
 python -m src.matching.run_auto_label
