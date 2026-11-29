@@ -1,0 +1,24 @@
+# Dependencies to reproduce the pipeline (Python 3.11)
+# Install: pip install -r src/requirements.txt
+# Keep this file identical to the root requirements.txt (used by the CI workflow).
+
+pandas
+numpy
+requests
+arxiv>=4.0.0
+beautifulsoup4
+sickle
+tqdm
+psutil
+pyarrow
+matplotlib
+seaborn
+plotly
+lightgbm
+scikit-learn
+huggingface_hub
+datasets
+rapidfuzz
+jupyter
+jupyter-book<2
+pytest
