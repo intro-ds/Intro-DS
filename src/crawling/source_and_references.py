@@ -624,10 +624,6 @@ def extract_tex_bib_archive(
                 with source_file, output_path.open("wb") as target:
                     shutil.copyfileobj(source_file, target)
                 source_bytes += member.size
-                if relative_path.suffix.lower() == ".tex":
-                    tex_count += 1
-                else:
-                    bib_count += 1
                 suffix = relative_path.suffix.lower()
                 if suffix == ".tex":
                     tex_count += 1
