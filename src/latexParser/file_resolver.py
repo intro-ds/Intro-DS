@@ -1,7 +1,9 @@
+import logging
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+logger = logging.getLogger(__name__)
 
 class LatexFileResolver:
     """
@@ -178,6 +180,8 @@ class LatexFileResolver:
                 - compiled_tex (str): Toàn bộ nội dung LaTeX đã ghép nối theo nhánh biên dịch.
                 - included_files (List[str]): Danh sách các file .tex nằm trên nhánh biên dịch.
                 - ignored_files (List[str]): Danh sách các file .tex dư thừa bị loại bỏ.
+                - missing_files (List[str]): \input/\include targets that could not be
+                    found (the version may be partial).
         """
         version_dir = Path(version_dir).resolve()
         all_tex_files = {p.resolve() for p in version_dir.rglob("*.tex")}
@@ -192,12 +196,14 @@ class LatexFileResolver:
                 "ignored_files": [
                     str(p.relative_to(version_dir)) for p in sorted(all_tex_files)
                 ],
+                "missing_files": [],
             }
 
         root_file = root_file.resolve()
         root_dir = root_file.parent
         visited_stack: Set[Path] = set()
         included_files_ordered: List[Path] = []
+        missing_files: List[str] = []
 
         def _expand_file(file_path: Path) -> str:
             if file_path in visited_stack:
@@ -222,6 +228,16 @@ class LatexFileResolver:
                     return f"\n{child_content}\n"
                 # Nếu không tìm thấy file .tex tương ứng (ví dụ \input{table.pstex_t} hoặc file thiếu),
                 # xóa lệnh \input đó để không làm bẩn văn bản
+                missing_target = target.strip()
+                if missing_target and missing_target not in missing_files:
+                    missing_files.append(missing_target)
+                    logger.warning(
+                        "Missing include '%s' referenced from '%s' in %s "
+                        "(version may be partial)",
+                        missing_target,
+                        file_path.relative_to(version_dir),
+                        version_dir,
+                    )
                 return ""
 
             expanded_text = self.INCLUDE_PATTERN.sub(_replace_include, working_text)
@@ -242,4 +258,5 @@ class LatexFileResolver:
             "ignored_files": [
                 str(p.relative_to(version_dir)) for p in ignored_files
             ],
+            "missing_files": missing_files,
         }
