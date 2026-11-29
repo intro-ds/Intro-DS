@@ -180,7 +180,7 @@ class LatexFileResolver:
                 - compiled_tex (str): Toàn bộ nội dung LaTeX đã ghép nối theo nhánh biên dịch.
                 - included_files (List[str]): Danh sách các file .tex nằm trên nhánh biên dịch.
                 - ignored_files (List[str]): Danh sách các file .tex dư thừa bị loại bỏ.
-                - missing_files (List[str]): \input/\include targets that could not be
+                - missing_files (List[str]): \\input/\\include targets that could not be
                     found (the version may be partial).
         """
         version_dir = Path(version_dir).resolve()
