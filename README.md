@@ -208,4 +208,25 @@ python -m src.latexParser.run --poll
 python -m src.utils.benchmark --label m2_parser --output-dir data/processed --n-items 5000 -- \
     python -m src.latexParser.run --student-id 24127101
 
+```
 
+### Milestone 3 — Reference matching
+
+Requires `data/processed/{papers,references,elements,hierarchy,bibtex}.parquet` for your ID range.
+Replace `<student_id>` with your own ID (see `config/aXirPaperID`).
+
+```bash
+python -m src.matching.select_publications --student-id <student_id> --num 7
+python -m src.matching.label_sheets            # writes sheets to data/processed/labels/sheets/
+# fill the column groundtruth_arxiv_id: 1/2/3 (candidate rank), an arXiv ID, or NONE
+python -m src.matching.label_sheets --collect --members 1
+python -m src.matching.auto_labeler --student-id <student_id> --fraction 0.10
+python -m src.matching.split_data --members 1 --seed 42
+python -m src.matching.train_ranker
+python -m src.matching.export_hf_dataset --student-id <student_id> --repo-id <user>/<dataset>
+python -m src.matching.upload_hf --repo-id <user>/<dataset>
+python -m src.matching.verify_hf_dataset --repo-id <user>/<dataset>
+```
+
+Label format: `data/interim/matching/labels_{manual,auto}.csv` with columns
+`arxiv_id, citation_key, groundtruth_arxiv_id, source` (empty ground truth = no true reference).
