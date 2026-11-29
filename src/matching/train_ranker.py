@@ -10,7 +10,7 @@ Pipeline:
   5. write predictions.parquet (one row per BibTeX entry of every split publication)
 
 Usage:
-    python -m src.matching.train_ranker --student-id 24127590
+    python -m src.matching.train_ranker
     python -m src.matching.train_ranker --drop-leaky   # ablation, writes metrics only
 """
 
@@ -36,13 +36,14 @@ from src.matching.select_publications import (
     DEFAULT_BIBTEX_PATH,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_REFERENCES_PATH,
+    PROCESSED_DIR,
     load_entries,
     load_references,
 )
 from src.matching.split_data import ORIGINS, PARTITIONS, load_labels, load_split
 
 TOP_K = 5
-DEFAULT_PROCESSED_DIR = Path("data/processed")
+DEFAULT_PROCESSED_DIR = PROCESSED_DIR
 METRICS_FILE = "metrics.json"
 ABLATION_METRICS_FILE = "metrics_drop_leaky.json"
 
@@ -314,8 +315,8 @@ def run_training(
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Train the reference ranker and export predictions")
-    parser.add_argument("--intermediate-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--corpus-dir", type=Path, default=DEFAULT_REFERENCES_PATH)
+    parser.add_argument("--bibtex", type=Path, default=DEFAULT_BIBTEX_PATH)
+    parser.add_argument("--references", type=Path, default=DEFAULT_REFERENCES_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     parser.add_argument("--drop-leaky", action="store_true", help="Ablation: drop rule-based score features")
