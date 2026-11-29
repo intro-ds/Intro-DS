@@ -84,7 +84,7 @@ def test_generate_label_sheets_top3_and_empty_groundtruth(tmp_path: Path):
     assert len(paths) == 1
     assert paths[0] == out_dir / "2607.23694.csv"
 
-    with paths[0].open("r", encoding="utf-8", newline="") as f:
+    with paths[0].open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         assert reader.fieldnames == SHEET_COLUMNS
         rows = list(reader)

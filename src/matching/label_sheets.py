@@ -169,7 +169,7 @@ def export_label_sheet_for_paper(
                 row[f"cand_{idx}_score"] = ""
         rows.append(row)
 
-    with out_path.open("w", encoding="utf-8", newline="") as f:
+    with out_path.open("w", encoding=CSV_ENCODING, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
