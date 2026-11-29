@@ -7,6 +7,7 @@ execute:
 exclude_patterns:
   - ".venv/**"
   - "_build/**"
+  - ".pytest_cache/**"
   - ".virtual_documents/**"
   - "anaconda_projects/**"
   - "README.md"
