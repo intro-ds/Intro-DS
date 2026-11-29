@@ -328,8 +328,8 @@ def main() -> None:
     args = parser.parse_args()
 
     summary = run_auto_labeling(
-        args.intermediate_dir,
-        args.corpus_dir,
+        args.bibtex,
+        args.references,
         args.output_dir,
         manual_ids=set(read_id_file(args.manual_file)),
         student_id=args.student_id,
