@@ -264,11 +264,12 @@ def build_pair_features_from_frames(
                 "year_exact_match": year_exact,
                 "doi_match": doi_match,
                 "arxiv_id_match": arxiv_id_match,
+                "_entry_i": i,
             })
 
     df = pd.DataFrame(rows)
     for col in ("title_jaccard", "title_char_tfidf_cosine", "title_fuzz_token_set"):
-        grp = df.groupby("citation_key", sort=False)[col]
+        grp = df.groupby("_entry_i", sort=False)[col]
         df[f"{col}_rank"] = grp.rank(ascending=False, method="min").astype(int)
         df[f"{col}_diff_from_best"] = (grp.transform("max") - df[col]).round(6)
 
