@@ -317,6 +317,8 @@ def discover_assigned_versions(
             batch_histories = {}
             batch_error = str(error)
 
+        batch_elapsed = time.perf_counter() - batch_started
+
         for base_id in batch:
             started = time.perf_counter()
             error_message = ""
@@ -327,7 +329,7 @@ def discover_assigned_versions(
                     _write_history(base_id, versions, canonical_ids)
                     histories[base_id] = versions
                     status = "success"
-                    elapsed = time.perf_counter() - batch_started
+                    elapsed = batch_elapsed / len(batch)
                 else:
                     response = _get_with_retries(
                         http, f"https://arxiv.org/abs/{base_id}", None, pacer
