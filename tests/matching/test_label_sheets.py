@@ -124,3 +124,22 @@ def test_collect_manual_labels_validates_and_counts(tmp_path: Path):
     assert (res["entries_positive"], res["entries_none"]) == (2, 1)
     assert len(res["errors"]) == 1
     assert res["requirement_met"] is False
+
+def test_generate_label_sheets_respects_max_entries(tmp_path: Path):
+    bibtex_path = tmp_path / "bibtex.parquet"
+    pd.DataFrame([
+        {"arxiv_id": "2607.23694", "citation_key": f"k{i}", "entry_type": "article",
+         "title": f"Title number {i}", "authors": ["A B"], "year": 2020,
+         "doi": None, "journal": None, "url": None}
+        for i in range(10)
+    ]).to_parquet(bibtex_path, index=False)
+
+    paths = generate_label_sheets(
+        arxiv_ids=["2607.23694"],
+        bibtex_path=bibtex_path,
+        references_path=tmp_path / "missing.parquet",
+        output_dir=tmp_path / "sheets",
+        max_entries=4,
+    )
+    with paths[0].open("r", encoding="utf-8-sig", newline="") as f:
+        assert len(list(csv.DictReader(f))) == 4

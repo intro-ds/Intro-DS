@@ -128,6 +128,8 @@ def export_label_sheet_for_paper(
     bibtex_df: pd.DataFrame,
     references_df: pd.DataFrame,
     output_dir: Path = DEFAULT_SHEETS_DIR,
+    max_entries: Optional[int] = None,
+    seed: int = 42,
 ) -> Path:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -143,6 +145,13 @@ def export_label_sheet_for_paper(
         if not references_df.empty and "arxiv_id" in references_df.columns
         else pd.DataFrame()
     )
+
+    if max_entries is not None and not paper_bib.empty:
+        titled = paper_bib[paper_bib["title"].fillna("").astype(str).str.strip() != ""]
+        if len(titled) > max_entries:
+            titled = titled.sample(n=max_entries, random_state=seed)
+        paper_bib = titled.sort_index()
+
     ref_records = paper_refs.to_dict(orient="records") if not paper_refs.empty else []
 
     rows: List[dict] = []
@@ -210,6 +219,8 @@ def generate_label_sheets(
     bibtex_path: Path = DEFAULT_BIBTEX_PATH,
     references_path: Path = DEFAULT_REFERENCES_PATH,
     output_dir: Path = DEFAULT_SHEETS_DIR,
+    max_entries: Optional[int] = None,
+    seed: int = 42,
 ) -> List[Path]:
     bibtex_df = pd.read_parquet(bibtex_path) if Path(bibtex_path).exists() else pd.DataFrame()
     references_df = (
@@ -226,6 +237,8 @@ def generate_label_sheets(
                 bibtex_df=bibtex_df,
                 references_df=references_df,
                 output_dir=output_dir,
+                max_entries=max_entries,
+                seed=seed,
             )
         )
     return written
@@ -340,6 +353,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--output-dir", type=Path, default=DEFAULT_SHEETS_DIR)
     ap.add_argument("--collect", action="store_true", help="Validate filled sheets and write labels_manual.csv")
     ap.add_argument("--members", type=int, default=1, help="Group size k (quantities are multiplied by k)")
+    ap.add_argument("--max-entries", type=int, default=30, help="Max entries per sheet (0 = all)")
+    ap.add_argument("--seed", type=int, default=42, help="Seed for sampling entries")
     args = ap.parse_args(argv)
 
     if args.collect:  # ADD: right after parse_args
@@ -364,6 +379,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         bibtex_path=args.bibtex,
         references_path=args.references,
         output_dir=args.output_dir,
+        max_entries=args.max_entries or None,
+        seed=args.seed,
     )
     print(f"Generated {len(paths)} label sheet(s) in {args.output_dir}")
     return 0
