@@ -59,7 +59,7 @@ def main() -> None:
         if path.is_file() and path.suffix in {".csv", ".jsonl"} and parts[0] not in {"sources", "semantic_scholar"}:
             files.append(path)
 
-    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
         for path in files:
             archive.write(path, path.relative_to(ROOT).as_posix())
 
