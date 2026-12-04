@@ -233,4 +233,6 @@ data/intermediate/*
 data/processed/*
 !data/processed/.gitkeep
 
+data/*
+
 _build/
